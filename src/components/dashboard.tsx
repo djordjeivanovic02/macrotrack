@@ -3,7 +3,7 @@
 import React, { useState, useTransition, useMemo, useEffect } from 'react';
 import { format, subDays, startOfDay } from 'date-fns';
 import { useToast } from "@/hooks/use-toast";
-import { getHistoricalData, copyYesterdayMeals } from '@/lib/actions';
+import { copyYesterdayMeals, getHistoricalDataClient } from '@/lib/actions';
 import type { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from '@/lib/types';
 import DashboardHeader from '@/components/dashboard-header';
 import MacroSummary from '@/components/macro-summary';
@@ -60,21 +60,24 @@ export function Dashboard({
   }, [dateStr, goals, meals]);
 
   const handleDateChange = (date: Date) => {
-    startTransition(async () => {
-      try {
-        const newHistoricalData = await getHistoricalData(date);
-        setHistoricalData(newHistoricalData);
+    startTransition(() => {
         setCurrentDate(date);
-      } catch (error) {
-        toast({ variant: "destructive", title: "Error", description: "Failed to fetch data for the selected date." });
-      }
     });
   };
 
-  const handleRefreshData = () => {
-    // Data is now real-time, so we just need to re-fetch historical data on date change
-    handleDateChange(currentDate);
-  }
+  useEffect(() => {
+    if (user && firestore) {
+      startTransition(async () => {
+        try {
+          const newHistoricalData = await getHistoricalDataClient(firestore, user.uid, currentDate);
+          setHistoricalData(newHistoricalData);
+        } catch (error) {
+          toast({ variant: "destructive", title: "Error", description: "Failed to fetch historical data." });
+        }
+      });
+    }
+  }, [currentDate, user, firestore, toast]);
+
 
   const handleCopyYesterday = () => {
     startTransition(async () => {

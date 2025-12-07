@@ -45,7 +45,7 @@ function DashboardLoading() {
 }
 
 function App() {
-  const { auth } = useFirebase();
+  const { auth, firestore } = useFirebase();
   const { user, isUserLoading } = useUser();
   const [initialProps, setInitialProps] = useState<{
     initialDate: Date;
@@ -60,19 +60,21 @@ function App() {
   }, [isUserLoading, user, auth]);
 
   useEffect(() => {
-    if (user) {
+    if (user && firestore) {
       setIsLoading(true);
       const today = new Date();
       
-      getHistoricalData(today).then((historicalData) => {
-        setInitialProps({
-          initialDate: today,
-          initialHistoricalData: historicalData,
-        });
-        setIsLoading(false);
+      // Since we now fetch historical data inside Dashboard, we can provide an empty array initially.
+      setInitialProps({
+        initialDate: today,
+        initialHistoricalData: Array(7).fill(0).map((_, i) => {
+            const date = subDays(startOfDay(today), 6-i);
+            return { date: format(date, 'yyyy-MM-dd'), calories: 0, protein: 0, carbs: 0, fat: 0 };
+        })
       });
+      setIsLoading(false);
     }
-  }, [user]);
+  }, [user, firestore]);
 
   if (isUserLoading || isLoading || !initialProps) {
     return <DashboardLoading />;

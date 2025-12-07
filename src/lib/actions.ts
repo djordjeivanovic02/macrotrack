@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { format, subDays, startOfDay } from 'date-fns';
 import { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from './types';
-import { getFirestore, doc, getDoc, setDoc, collection, addDoc, deleteDoc, getDocs, query, where, writeBatch, Timestamp } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, collection, addDoc, deleteDoc, getDocs, query, where, writeBatch, Timestamp, Firestore } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase/server-init';
 import { getAuth } from 'firebase/auth';
 
@@ -181,4 +181,41 @@ export async function getHistoricalData(endDate: Date): Promise<HistoricalData> 
     }
 
     return data;
+}
+
+// Client-side version of getHistoricalData
+export async function getHistoricalDataClient(
+  db: Firestore,
+  userId: string,
+  endDate: Date
+): Promise<HistoricalData> {
+  const data: HistoricalData = [];
+
+  for (let i = 6; i >= 0; i--) {
+    const date = subDays(startOfDay(endDate), i);
+    const dateStr = format(date, 'yyyy-MM-dd');
+    const dailyGoalId = getDailyGoalId(dateStr);
+    const mealsColRef = collection(db, 'users', userId, 'dailyGoals', dailyGoalId, 'meals');
+
+    const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    try {
+      const mealsSnapshot = await getDocs(mealsColRef);
+      if (!mealsSnapshot.empty) {
+        mealsSnapshot.forEach(mealDoc => {
+          const meal = mealDoc.data() as Meal;
+          totals.calories += meal.calories;
+          totals.protein += meal.protein;
+          totals.carbs += meal.carbs;
+          totals.fat += meal.fat;
+        });
+      }
+    } catch (e) {
+      console.error(`Could not fetch data for ${dateStr}:`, e);
+      // In case of permissions error on a specific day, we still want to show other days
+    }
+    
+    data.push({ date: dateStr, ...totals });
+  }
+
+  return data;
 }
