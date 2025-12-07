@@ -76,7 +76,7 @@ export function Dashboard({
         }
       });
     }
-  }, [currentDate, user, firestore, toast]);
+  }, [currentDate, user, firestore]);
 
 
   const handleCopyYesterday = () => {
