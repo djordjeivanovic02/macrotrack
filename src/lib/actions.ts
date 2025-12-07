@@ -105,13 +105,8 @@ export async function addFavoriteMeal(userId: string, meal: Omit<FavoriteMeal, '
 }
 
 
-export async function copyYesterdayMeals(dateStr: string): Promise<void> {
+export async function copyYesterdayMeals(userId: string, dateStr: string): Promise<void> {
     const db = await getDb();
-    // This needs a user ID to work correctly.
-    // For now, it will fail if not run on behalf of a specific user.
-    // We will assume a user context is passed in a real scenario.
-    // const userId = getUserId(); 
-    const userId = "anonymous-user"; // Hardcoding for now, should come from auth
     
     const today = startOfDay(new Date(dateStr));
     const yesterdayStr = format(subDays(today, 1), 'yyyy-MM-dd');
@@ -219,3 +214,4 @@ export async function getHistoricalDataClient(
 
   return data;
 }
+

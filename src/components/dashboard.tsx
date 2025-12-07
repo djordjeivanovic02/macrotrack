@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useTransition, useMemo, useEffect } from 'react';
-import { format, subDays, startOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { useToast } from "@/hooks/use-toast";
 import { copyYesterdayMeals, getHistoricalDataClient } from '@/lib/actions';
 import type { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from '@/lib/types';
@@ -12,7 +12,7 @@ import HistoricalChart from '@/components/historical-chart';
 import NutritionInsight from '@/components/nutrition-insight';
 import DailyGoals from './daily-goals';
 import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, where, Timestamp } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 
 type DashboardProps = {
   initialDate: Date;
@@ -83,7 +83,7 @@ export function Dashboard({
     startTransition(async () => {
       try {
         if (!user) throw new Error("User not logged in");
-        await copyYesterdayMeals(format(currentDate, 'yyyy-MM-dd'));
+        await copyYesterdayMeals(user.uid, format(currentDate, 'yyyy-MM-dd'));
         // Data will refresh automatically via hooks
         toast({ title: "Success", description: "Yesterday's meals have been copied." });
       } catch (error: any) {
