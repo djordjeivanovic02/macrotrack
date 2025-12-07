@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { format, subDays, startOfDay } from 'date-fns';
 import { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from './types';
 import { getFirestore, doc, getDoc, setDoc, collection, addDoc, deleteDoc, getDocs, query, where, writeBatch, Timestamp } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase';
+import { initializeFirebase } from '@/firebase/server-init';
 
 // This is a temporary user ID. In a real app, you'd get this from Firebase Auth.
 const getUserId = () => 'anonymous-user'; 
