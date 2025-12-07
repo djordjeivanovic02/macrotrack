@@ -193,20 +193,17 @@ export async function getHistoricalDataClient(
     const mealsColRef = collection(db, 'users', userId, 'dailyGoals', dailyGoalId, 'meals');
 
     const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
-    try {
-      const mealsSnapshot = await getDocs(mealsColRef);
-      if (!mealsSnapshot.empty) {
-        mealsSnapshot.forEach(mealDoc => {
-          const meal = mealDoc.data() as Meal;
-          totals.calories += meal.calories;
-          totals.protein += meal.protein;
-          totals.carbs += meal.carbs;
-          totals.fat += meal.fat;
-        });
-      }
-    } catch (e) {
-      console.error(`Could not fetch data for ${dateStr}:`, e);
-      // In case of permissions error on a specific day, we still want to show other days
+    
+    // We removed the try/catch here. The one in `dashboard.tsx` will handle it.
+    const mealsSnapshot = await getDocs(mealsColRef);
+    if (!mealsSnapshot.empty) {
+      mealsSnapshot.forEach(mealDoc => {
+        const meal = mealDoc.data() as Meal;
+        totals.calories += meal.calories;
+        totals.protein += meal.protein;
+        totals.carbs += meal.carbs;
+        totals.fat += meal.fat;
+      });
     }
     
     data.push({ date: dateStr, ...totals });
@@ -214,4 +211,3 @@ export async function getHistoricalDataClient(
 
   return data;
 }
-
