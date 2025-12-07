@@ -11,8 +11,26 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    match /users/{userId}/{document=**} {
+    match /users/{userId} {
       allow read, write: if isOwner(userId);
+      
+      match /settings/{document=**} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /favoriteMeals/{favoriteMealId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      match /dailyGoals/{dailyGoalId} {
+        allow read, write: if isOwner(userId);
+
+        // Allow reading meals only if the dailyGoal document exists.
+        // This prevents errors when checking days with no logged meals.
+        match /meals/{mealId} {
+           allow read, write: if isOwner(userId) && exists(/databases/$(database)/documents/users/$(userId)/dailyGoals/$(dailyGoalId));
+        }
+      }
     }
   }
 }
