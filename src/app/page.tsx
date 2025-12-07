@@ -1,11 +1,10 @@
 'use client';
 
-import { getDayData, getGoals, getFavoriteMeals, getHistoricalData } from '@/lib/actions';
+import { getHistoricalData } from '@/lib/actions';
 import { Dashboard } from '@/components/dashboard';
-import { format } from 'date-fns';
 import { useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { GoalSettings, DayData, FavoriteMeal, HistoricalData } from '@/lib/types';
+import type { HistoricalData } from '@/lib/types';
 import { FirebaseClientProvider, useFirebase, useUser } from '@/firebase';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 
@@ -50,9 +49,6 @@ function App() {
   const { user, isUserLoading } = useUser();
   const [initialProps, setInitialProps] = useState<{
     initialDate: Date;
-    initialGoals: GoalSettings;
-    initialDayData: DayData;
-    initialFavoriteMeals: FavoriteMeal[];
     initialHistoricalData: HistoricalData;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -67,19 +63,10 @@ function App() {
     if (user) {
       setIsLoading(true);
       const today = new Date();
-      const todayStr = format(today, 'yyyy-MM-dd');
       
-      Promise.all([
-        getGoals(),
-        getDayData(todayStr),
-        getFavoriteMeals(),
-        getHistoricalData(today)
-      ]).then(([goals, dayData, favoriteMeals, historicalData]) => {
+      getHistoricalData(today).then((historicalData) => {
         setInitialProps({
           initialDate: today,
-          initialGoals: goals,
-          initialDayData: dayData,
-          initialFavoriteMeals: favoriteMeals,
           initialHistoricalData: historicalData,
         });
         setIsLoading(false);
@@ -94,9 +81,6 @@ function App() {
   return (
     <Dashboard
       initialDate={initialProps.initialDate}
-      initialGoals={initialProps.initialGoals}
-      initialDayData={initialProps.initialDayData}
-      initialFavoriteMeals={initialProps.initialFavoriteMeals}
       initialHistoricalData={initialProps.initialHistoricalData}
     />
   );

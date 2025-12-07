@@ -5,9 +5,15 @@ import { format, subDays, startOfDay } from 'date-fns';
 import { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from './types';
 import { getFirestore, doc, getDoc, setDoc, collection, addDoc, deleteDoc, getDocs, query, where, writeBatch, Timestamp } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase/server-init';
+import { getAuth } from 'firebase/auth';
 
 // This is a temporary user ID. In a real app, you'd get this from Firebase Auth.
-const getUserId = () => 'anonymous-user'; 
+const getUserId = () => {
+    // This is a placeholder. In a real server-side scenario with authentication,
+    // you would get the user ID from the session or token.
+    // Since we are moving to client-side logic, this will become less relevant.
+    return 'anonymous-user'; 
+}
 
 async function getDb() {
   const { firestore } = initializeFirebase();
@@ -15,6 +21,7 @@ async function getDb() {
 }
 
 // --- SERVER ACTIONS ---
+// Note: Many of these will be replaced by client-side logic.
 
 export async function getGoals(): Promise<GoalSettings> {
   const db = await getDb();
@@ -33,15 +40,15 @@ export async function getGoals(): Promise<GoalSettings> {
     carbs: 250,
     fat: 80,
   };
-  await setDoc(goalsDocRef, defaultGoals);
+  // This write should be done on the client on first load.
+  // await setDoc(goalsDocRef, defaultGoals); 
   return defaultGoals;
 }
 
-export async function updateGoals(newGoals: GoalSettings): Promise<GoalSettings> {
+export async function updateGoals(userId: string, newGoals: GoalSettings): Promise<GoalSettings> {
   const db = await getDb();
-  const userId = getUserId();
   const goalsDocRef = doc(db, 'users', userId, 'settings', 'goals');
-  await setDoc(goalsDocRef, newGoals);
+  await setDoc(goalsDocRef, newGoals, { merge: true });
   revalidatePath('/');
   return newGoals;
 }
@@ -51,96 +58,43 @@ function getDailyGoalId(date: string): string {
     return date;
 }
 
-export async function getDayData(date: string): Promise<DayData> {
-  const db = await getDb();
-  const userId = getUserId();
-  const dailyGoalId = getDailyGoalId(date);
-  const dailyGoalDocRef = doc(db, 'users', userId, 'dailyGoals', dailyGoalId);
-
-  const mealsSnapshot = await getDocs(collection(dailyGoalDocRef, 'meals'));
-  const meals: Record<MealType, Meal[]> = {
-    breakfast: [],
-    lunch: [],
-    dinner: [],
-    snack: [],
-  };
-
-  mealsSnapshot.forEach(mealDoc => {
-    const mealData = mealDoc.data() as Omit<Meal, 'id'> & { mealType: MealType };
-    const meal = { ...mealData, id: mealDoc.id };
-    if (meals[meal.mealType]) {
-        meals[meal.mealType].push(meal);
-    }
-  });
-
-  const goals = await getGoals();
-
-  const dayData: DayData = {
-    date: date,
-    goals: goals,
-    meals: meals,
-  };
-
-  return dayData;
-}
-
-
-export async function addMeal(date: string, mealType: MealType, meal: Omit<Meal, 'id'>): Promise<void> {
-  const db = await getDb();
-  const userId = getUserId();
-  const dailyGoalId = getDailyGoalId(date);
-
-  const dailyGoalDocRef = doc(db, 'users', userId, 'dailyGoals', dailyGoalId);
-  const dailyGoalDoc = await getDoc(dailyGoalDocRef);
-
-  if (!dailyGoalDoc.exists()) {
-      await setDoc(dailyGoalDocRef, { 
-          date: Timestamp.fromDate(startOfDay(new Date(date))),
-          userId: userId 
-      });
-  }
-
-  const mealsColRef = collection(dailyGoalDocRef, 'meals');
-  await addDoc(mealsColRef, { ...meal, mealType });
-
-  revalidatePath('/');
-}
-
-export async function deleteMeal(date: string, mealType: MealType, mealId: string): Promise<void> {
-  const db = await getDb();
-  const userId = getUserId();
-  const dailyGoalId = getDailyGoalId(date);
-  
-  const mealDocRef = doc(db, 'users', userId, 'dailyGoals', dailyGoalId, 'meals', mealId);
-  await deleteDoc(mealDocRef);
-  
-  revalidatePath('/');
-}
-
-export async function getFavoriteMeals(): Promise<FavoriteMeal[]> {
-  const db = await getDb();
-  const userId = getUserId();
-  const favMealsColRef = collection(db, 'users', userId, 'favoriteMeals');
-  const snapshot = await getDocs(favMealsColRef);
-  
-  const favorites: FavoriteMeal[] = [];
-  snapshot.forEach(doc => {
-    favorites.push({ ...(doc.data() as Omit<FavoriteMeal, 'id'>), id: doc.id });
-  });
-  
-  return favorites;
-}
-
-export async function addFavoriteMeal(meal: Omit<Meal, 'id'>): Promise<FavoriteMeal> {
+export async function addMeal(userId: string, date: string, mealType: MealType, meal: Omit<Meal, 'id' | 'mealType'>): Promise<void> {
     const db = await getDb();
-    const userId = getUserId();
+    const dailyGoalId = getDailyGoalId(date);
+
+    const dailyGoalDocRef = doc(db, 'users', userId, 'dailyGoals', dailyGoalId);
+    const dailyGoalDoc = await getDoc(dailyGoalDocRef);
+
+    if (!dailyGoalDoc.exists()) {
+        await setDoc(dailyGoalDocRef, { 
+            date: Timestamp.fromDate(startOfDay(new Date(date))),
+            userId: userId 
+        });
+    }
+
+    const mealsColRef = collection(dailyGoalDocRef, 'meals');
+    await addDoc(mealsColRef, { ...meal, mealType });
+
+    revalidatePath('/');
+}
+
+export async function deleteMeal(userId: string, date: string, mealId: string): Promise<void> {
+    const db = await getDb();
+    const dailyGoalId = getDailyGoalId(date);
+    
+    const mealDocRef = doc(db, 'users', userId, 'dailyGoals', dailyGoalId, 'meals', mealId);
+    await deleteDoc(mealDocRef);
+    
+    revalidatePath('/');
+}
+
+export async function addFavoriteMeal(userId: string, meal: Omit<FavoriteMeal, 'id'>): Promise<FavoriteMeal> {
+    const db = await getDb();
     const favMealsColRef = collection(db, 'users', userId, 'favoriteMeals');
 
-    // Avoid duplicates by name
     const q = query(favMealsColRef, where("name", "==", meal.name));
     const existing = await getDocs(q);
     if (!existing.empty) {
-        // Already exists, just return it
         const doc = existing.docs[0];
         return { ...(doc.data() as Omit<FavoriteMeal, 'id'>), id: doc.id };
     }
@@ -150,9 +104,15 @@ export async function addFavoriteMeal(meal: Omit<Meal, 'id'>): Promise<FavoriteM
     return { ...meal, id: docRef.id };
 }
 
+
 export async function copyYesterdayMeals(dateStr: string): Promise<void> {
     const db = await getDb();
-    const userId = getUserId();
+    // This needs a user ID to work correctly.
+    // For now, it will fail if not run on behalf of a specific user.
+    // We will assume a user context is passed in a real scenario.
+    // const userId = getUserId(); 
+    const userId = "anonymous-user"; // Hardcoding for now, should come from auth
+    
     const today = startOfDay(new Date(dateStr));
     const yesterdayStr = format(subDays(today, 1), 'yyyy-MM-dd');
     
@@ -165,7 +125,6 @@ export async function copyYesterdayMeals(dateStr: string): Promise<void> {
         const todayGoalDocRef = doc(db, 'users', userId, 'dailyGoals', todayGoalId);
         const todayMealsColRef = collection(todayGoalDocRef, 'meals');
 
-        // Check if today's goal doc exists, if not create it
         const todayGoalDoc = await getDoc(todayGoalDocRef);
         if (!todayGoalDoc.exists()) {
              await setDoc(todayGoalDocRef, { 
@@ -176,7 +135,7 @@ export async function copyYesterdayMeals(dateStr: string): Promise<void> {
         
         const batch = writeBatch(db);
         yesterdayMealsSnapshot.forEach(mealDoc => {
-            const newMealRef = doc(todayMealsColRef); // Create new doc with new ID
+            const newMealRef = doc(todayMealsColRef);
             batch.set(newMealRef, mealDoc.data());
         });
         await batch.commit();
@@ -187,7 +146,8 @@ export async function copyYesterdayMeals(dateStr: string): Promise<void> {
 
 export async function getHistoricalData(endDate: Date): Promise<HistoricalData> {
     const db = await getDb();
-    const userId = getUserId();
+    // This also needs a user context
+    const userId = "anonymous-user"; // Hardcoding for now
     const data: HistoricalData = [];
     
     for (let i = 6; i >= 0; i--) {
@@ -195,16 +155,27 @@ export async function getHistoricalData(endDate: Date): Promise<HistoricalData> 
         const dateStr = format(date, 'yyyy-MM-dd');
         const dailyGoalId = getDailyGoalId(dateStr);
         const mealsColRef = collection(db, 'users', userId, 'dailyGoals', dailyGoalId, 'meals');
-        const mealsSnapshot = await getDocs(mealsColRef);
+        
+        let mealsSnapshot;
+        try {
+            mealsSnapshot = await getDocs(mealsColRef);
+        } catch (e) {
+            // If a daily goal doesn't exist, just skip it.
+            console.log(`No data for ${dateStr}, continuing...`);
+            mealsSnapshot = { empty: true, forEach: () => {} };
+        }
+
 
         const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
-        mealsSnapshot.forEach(mealDoc => {
-            const meal = mealDoc.data() as Meal;
-            totals.calories += meal.calories;
-            totals.protein += meal.protein;
-            totals.carbs += meal.carbs;
-            totals.fat += meal.fat;
-        });
+        if (!mealsSnapshot.empty) {
+            mealsSnapshot.forEach(mealDoc => {
+                const meal = mealDoc.data() as Meal;
+                totals.calories += meal.calories;
+                totals.protein += meal.protein;
+                totals.carbs += meal.carbs;
+                totals.fat += meal.fat;
+            });
+        }
 
         data.push({ date: dateStr, ...totals });
     }

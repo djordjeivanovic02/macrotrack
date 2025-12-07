@@ -16,6 +16,11 @@ import { useToast } from '@/hooks/use-toast';
 import { addMeal, deleteMeal, addFavoriteMeal } from '@/lib/actions';
 import type { Meal, MealType, FavoriteMeal } from '@/lib/types';
 import { ScrollArea } from './ui/scroll-area';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, collection, addDoc, deleteDoc, setDoc, getDoc, query, where, getDocs, Timestamp } from 'firebase/firestore';
+import { startOfDay } from 'date-fns';
+import { addDocumentNonBlocking, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+
 
 type MealLoggerProps = {
   meals: Record<MealType, Meal[]>;
@@ -47,29 +52,44 @@ const MealList: React.FC<{
 }> = ({ meals, mealType, date, onMealUpdate }) => {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const getDailyGoalId = (d: string) => d;
 
   const handleDelete = (mealId: string) => {
+    if (!user) return;
     startTransition(async () => {
-      try {
-        await deleteMeal(date, mealType, mealId);
-        onMealUpdate();
+        const dailyGoalId = getDailyGoalId(date);
+        const mealDocRef = doc(firestore, 'users', user.uid, 'dailyGoals', dailyGoalId, 'meals', mealId);
+        deleteDocumentNonBlocking(mealDocRef);
+        // onMealUpdate will be handled by real-time listener
         toast({ title: 'Meal deleted' });
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete meal.' });
-      }
     });
   };
 
   const handleAddFavorite = (meal: Meal) => {
+    if (!user) return;
     startTransition(async () => {
-      try {
         const { id, ...mealData } = meal;
-        await addFavoriteMeal(mealData);
-        onMealUpdate(); // To potentially refresh favorite meals list
-        toast({ title: 'Added to favorites' });
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Failed to add favorite meal.' });
-      }
+        const favMealData = {
+          name: mealData.name,
+          calories: mealData.calories,
+          protein: mealData.protein,
+          carbs: mealData.carbs,
+          fat: mealData.fat
+        };
+        const favMealsColRef = collection(firestore, 'users', user.uid, 'favoriteMeals');
+        
+        const q = query(favMealsColRef, where("name", "==", favMealData.name));
+        const existing = await getDocs(q);
+        
+        if (existing.empty) {
+            addDocumentNonBlocking(favMealsColRef, favMealData);
+            toast({ title: 'Added to favorites' });
+        } else {
+            toast({ title: 'Already a favorite' });
+        }
     });
   };
 
@@ -110,6 +130,9 @@ const AddMealDialog: React.FC<{
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
+
   const form = useForm<z.infer<typeof mealSchema>>({
     resolver: zodResolver(mealSchema),
     defaultValues: { name: '', calories: 0, protein: 0, carbs: 0, fat: 0 },
@@ -122,17 +145,33 @@ const AddMealDialog: React.FC<{
     }
   }
 
+  const getDailyGoalId = (d: string) => d;
+
   const onSubmit = (values: z.infer<typeof mealSchema>) => {
+    if (!user) return;
     startTransition(async () => {
-      try {
-        await addMeal(date, mealType, values);
-        onMealUpdate();
-        toast({ title: 'Meal added' });
-        setIsOpen(false);
-        form.reset();
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Failed to add meal.' });
-      }
+        try {
+            const dailyGoalId = getDailyGoalId(date);
+            const dailyGoalDocRef = doc(firestore, 'users', user.uid, 'dailyGoals', dailyGoalId);
+            
+            // Ensure daily goal document exists
+            const dailyGoalDoc = await getDoc(dailyGoalDocRef);
+            if (!dailyGoalDoc.exists()) {
+                setDocumentNonBlocking(dailyGoalDocRef, {
+                    date: Timestamp.fromDate(startOfDay(new Date(date))),
+                    userId: user.uid 
+                }, { merge: true });
+            }
+
+            const mealsColRef = collection(dailyGoalDocRef, 'meals');
+            addDocumentNonBlocking(mealsColRef, { ...values, mealType });
+
+            toast({ title: 'Meal added' });
+            setIsOpen(false);
+            form.reset();
+        } catch (error) {
+            // This will be caught by the non-blocking-updates handler
+        }
     });
   };
 

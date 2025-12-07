@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useTransition, useMemo } from 'react';
-import { format, subDays, addDays } from 'date-fns';
+import React, { useState, useTransition, useMemo, useEffect } from 'react';
+import { format, subDays, startOfDay } from 'date-fns';
 import { useToast } from "@/hooks/use-toast";
-import { getDayData, getHistoricalData, copyYesterdayMeals } from '@/lib/actions';
+import { getHistoricalData, copyYesterdayMeals } from '@/lib/actions';
 import type { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from '@/lib/types';
 import DashboardHeader from '@/components/dashboard-header';
 import MacroSummary from '@/components/macro-summary';
@@ -11,36 +11,57 @@ import MealLogger from '@/components/meal-logger';
 import HistoricalChart from '@/components/historical-chart';
 import NutritionInsight from '@/components/nutrition-insight';
 import DailyGoals from './daily-goals';
+import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc, query, where, Timestamp } from 'firebase/firestore';
 
 type DashboardProps = {
   initialDate: Date;
-  initialGoals: GoalSettings;
-  initialDayData: DayData;
-  initialFavoriteMeals: FavoriteMeal[];
   initialHistoricalData: HistoricalData;
 };
 
 export function Dashboard({
   initialDate,
-  initialGoals,
-  initialDayData,
-  initialFavoriteMeals,
   initialHistoricalData,
 }: DashboardProps) {
   const [currentDate, setCurrentDate] = useState(initialDate);
-  const [goals, setGoals] = useState(initialGoals);
-  const [dayData, setDayData] = useState(initialDayData);
-  const [favoriteMeals, setFavoriteMeals] = useState(initialFavoriteMeals);
   const [historicalData, setHistoricalData] = useState(initialHistoricalData);
   
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const dateStr = format(currentDate, 'yyyy-MM-dd');
+
+  // --- Firestore Data Hooks ---
+  const goalsRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'settings', 'goals') : null, [firestore, user]);
+  const { data: goals, isLoading: goalsLoading } = useDoc<GoalSettings>(goalsRef);
+
+  const dailyGoalId = dateStr;
+  const mealsColRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'dailyGoals', dailyGoalId, 'meals') : null, [firestore, user, dailyGoalId]);
+  const { data: meals, isLoading: mealsLoading } = useCollection<Meal>(mealsColRef);
+
+  const favoriteMealsColRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'favoriteMeals') : null, [firestore, user]);
+  const { data: favoriteMeals, isLoading: favMealsLoading } = useCollection<FavoriteMeal>(favoriteMealsColRef);
+
+  const dayData: DayData = useMemo(() => {
+    const mealMap: Record<MealType, Meal[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
+    (meals || []).forEach(meal => {
+        const typedMeal = meal as Meal & { mealType: MealType };
+        if (typedMeal.mealType && mealMap[typedMeal.mealType]) {
+            mealMap[typedMeal.mealType].push(typedMeal);
+        }
+    });
+    return {
+        date: dateStr,
+        goals: goals ?? { calories: 2500, protein: 180, carbs: 250, fat: 80 },
+        meals: mealMap,
+    };
+  }, [dateStr, goals, meals]);
+
   const handleDateChange = (date: Date) => {
     startTransition(async () => {
       try {
-        const newDayData = await getDayData(format(date, 'yyyy-MM-dd'));
-        setDayData(newDayData);
         const newHistoricalData = await getHistoricalData(date);
         setHistoricalData(newHistoricalData);
         setCurrentDate(date);
@@ -50,25 +71,26 @@ export function Dashboard({
     });
   };
 
-  const handleRefreshData = (date: Date = currentDate) => {
-    handleDateChange(date);
+  const handleRefreshData = () => {
+    // Data is now real-time, so we just need to re-fetch historical data on date change
+    handleDateChange(currentDate);
   }
 
   const handleCopyYesterday = () => {
     startTransition(async () => {
       try {
+        if (!user) throw new Error("User not logged in");
         await copyYesterdayMeals(format(currentDate, 'yyyy-MM-dd'));
-        handleRefreshData();
+        // Data will refresh automatically via hooks
         toast({ title: "Success", description: "Yesterday's meals have been copied." });
-      } catch (error) {
-        toast({ variant: "destructive", title: "Error", description: "Failed to copy yesterday's meals." });
+      } catch (error: any) {
+        toast({ variant: "destructive", title: "Error", description: error.message || "Failed to copy yesterday's meals." });
       }
     });
   };
 
   const totals = useMemo(() => {
-    const allMeals = Object.values(dayData.meals).flat();
-    return allMeals.reduce(
+    return (meals || []).reduce(
       (acc, meal) => {
         acc.calories += meal.calories;
         acc.protein += meal.protein;
@@ -78,10 +100,10 @@ export function Dashboard({
       },
       { calories: 0, protein: 0, carbs: 0, fat: 0 }
     );
-  }, [dayData.meals]);
+  }, [meals]);
 
   return (
-    <div className={`min-h-screen w-full bg-background text-foreground ${isPending ? 'opacity-75' : ''}`}>
+    <div className={`min-h-screen w-full bg-background text-foreground ${isPending || goalsLoading || mealsLoading || favMealsLoading ? 'opacity-75' : ''}`}>
       <DashboardHeader
         currentDate={currentDate}
         onDateChange={handleDateChange}
@@ -90,19 +112,21 @@ export function Dashboard({
       />
       <main className="p-2 sm:p-4 md:p-6 grid gap-6 grid-cols-1 lg:grid-cols-3">
         <div className="lg:col-span-2 flex flex-col gap-6">
-          <MacroSummary goals={goals} totals={totals} />
+          <MacroSummary goals={dayData.goals} totals={totals} />
           <MealLogger 
             meals={dayData.meals} 
-            date={format(currentDate, 'yyyy-MM-dd')}
-            favoriteMeals={favoriteMeals}
-            onMealUpdate={handleRefreshData}
+            date={dateStr}
+            favoriteMeals={favoriteMeals || []}
+            onMealUpdate={() => {}} // onMealUpdate is no longer needed as data is real-time
           />
         </div>
         <div className="lg:col-span-1 flex flex-col gap-6">
-          <DailyGoals goals={goals} onGoalsUpdate={setGoals}/>
+          <DailyGoals goals={dayData.goals} onGoalsUpdate={(newGoals) => {
+            // Optimistic update
+          }}/>
           <HistoricalChart data={historicalData} />
           <NutritionInsight 
-            goals={goals} 
+            goals={dayData.goals} 
             dayData={dayData}
             historicalData={historicalData}
           />

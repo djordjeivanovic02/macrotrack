@@ -7,9 +7,12 @@ export interface Meal {
   protein: number;
   carbs: number;
   fat: number;
+  mealType: MealType;
 }
 
-export interface FavoriteMeal extends Meal {}
+export interface FavoriteMeal extends Omit<Meal, 'id' | 'mealType'> {
+    id: string;
+}
 
 export interface GoalSettings {
   calories: number;

@@ -14,6 +14,9 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { updateGoals } from '@/lib/actions';
 import type { GoalSettings } from '@/lib/types';
+import { useFirestore, useUser } from '@/firebase';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { doc } from 'firebase/firestore';
 
 const goalsSchema = z.object({
   calories: z.coerce.number().min(0, "Cannot be negative"),
@@ -31,6 +34,8 @@ const DailyGoals: React.FC<DailyGoalsProps> = ({ goals, onGoalsUpdate }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
 
   const form = useForm<z.infer<typeof goalsSchema>>({
     resolver: zodResolver(goalsSchema),
@@ -38,15 +43,16 @@ const DailyGoals: React.FC<DailyGoalsProps> = ({ goals, onGoalsUpdate }) => {
   });
 
   const onSubmit = (values: z.infer<typeof goalsSchema>) => {
+    if (!user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to update goals.' });
+        return;
+    }
     startTransition(async () => {
-      try {
-        const updated = await updateGoals(values);
-        onGoalsUpdate(updated);
+        const goalsDocRef = doc(firestore, 'users', user.uid, 'settings', 'goals');
+        setDocumentNonBlocking(goalsDocRef, values, { merge: true });
+        onGoalsUpdate(values);
         toast({ title: 'Success', description: 'Your goals have been updated.' });
         setIsOpen(false);
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Failed to update goals.' });
-      }
     });
   };
 
