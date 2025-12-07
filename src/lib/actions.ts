@@ -2,10 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { format, subDays, startOfDay } from 'date-fns';
-import { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from './types';
+import { GoalSettings, DayData, FavoriteMeal, Meal, MealType } from './types';
 import { getFirestore, doc, getDoc, setDoc, collection, addDoc, deleteDoc, getDocs, query, where, writeBatch, Timestamp, Firestore } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase/server-init';
-import { getAuth } from 'firebase/auth';
 
 // This is a temporary user ID. In a real app, you'd get this from Firebase Auth.
 const getUserId = () => {
@@ -137,83 +136,4 @@ export async function copyYesterdayMeals(userId: string, dateStr: string): Promi
     }
     
     revalidatePath('/');
-}
-
-export async function getHistoricalData(endDate: Date): Promise<HistoricalData> {
-    const db = await getDb();
-    // This also needs a user context
-    const userId = "anonymous-user"; // Hardcoding for now
-    const data: HistoricalData = [];
-    
-    for (let i = 6; i >= 0; i--) {
-        const date = subDays(startOfDay(endDate), i);
-        const dateStr = format(date, 'yyyy-MM-dd');
-        const dailyGoalId = getDailyGoalId(dateStr);
-        const mealsColRef = collection(db, 'users', userId, 'dailyGoals', dailyGoalId, 'meals');
-        
-        let mealsSnapshot;
-        try {
-            mealsSnapshot = await getDocs(mealsColRef);
-        } catch (e) {
-            // If a daily goal doesn't exist, just skip it.
-            console.log(`No data for ${dateStr}, continuing...`);
-            mealsSnapshot = { empty: true, forEach: () => {} };
-        }
-
-
-        const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
-        if (!mealsSnapshot.empty) {
-            mealsSnapshot.forEach(mealDoc => {
-                const meal = mealDoc.data() as Meal;
-                totals.calories += meal.calories;
-                totals.protein += meal.protein;
-                totals.carbs += meal.carbs;
-                totals.fat += meal.fat;
-            });
-        }
-
-        data.push({ date: dateStr, ...totals });
-    }
-
-    return data;
-}
-
-// Client-side version of getHistoricalData
-export async function getHistoricalDataClient(
-  db: Firestore,
-  userId: string,
-  endDate: Date
-): Promise<HistoricalData> {
-  const data: HistoricalData = [];
-
-  for (let i = 6; i >= 0; i--) {
-    const date = subDays(startOfDay(endDate), i);
-    const dateStr = format(date, 'yyyy-MM-dd');
-    const dailyGoalId = getDailyGoalId(dateStr);
-    
-    const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
-
-    // Check if the daily goal document exists before trying to access subcollections
-    const dailyGoalDocRef = doc(db, 'users', userId, 'dailyGoals', dailyGoalId);
-    const dailyGoalDoc = await getDoc(dailyGoalDocRef);
-    
-    if (dailyGoalDoc.exists()) {
-      const mealsColRef = collection(dailyGoalDocRef, 'meals');
-      const mealsSnapshot = await getDocs(mealsColRef);
-
-      if (!mealsSnapshot.empty) {
-        mealsSnapshot.forEach(mealDoc => {
-          const meal = mealDoc.data() as Meal;
-          totals.calories += meal.calories;
-          totals.protein += meal.protein;
-          totals.carbs += meal.carbs;
-          totals.fat += meal.fat;
-        });
-      }
-    }
-    
-    data.push({ date: dateStr, ...totals });
-  }
-
-  return data;
 }

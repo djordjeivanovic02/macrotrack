@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useState, useTransition, useMemo, useEffect } from 'react';
+import React, { useState, useTransition, useMemo } from 'react';
 import { format } from 'date-fns';
 import { useToast } from "@/hooks/use-toast";
-import { copyYesterdayMeals, getHistoricalDataClient } from '@/lib/actions';
-import type { GoalSettings, DayData, FavoriteMeal, HistoricalData, Meal, MealType } from '@/lib/types';
+import { copyYesterdayMeals } from '@/lib/actions';
+import type { GoalSettings, DayData, FavoriteMeal, Meal, MealType } from '@/lib/types';
 import DashboardHeader from '@/components/dashboard-header';
 import MacroSummary from '@/components/macro-summary';
 import MealLogger from '@/components/meal-logger';
-import HistoricalChart from '@/components/historical-chart';
 import NutritionInsight from '@/components/nutrition-insight';
 import DailyGoals from './daily-goals';
 import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
@@ -16,15 +15,12 @@ import { collection, doc } from 'firebase/firestore';
 
 type DashboardProps = {
   initialDate: Date;
-  initialHistoricalData: HistoricalData;
 };
 
 export function Dashboard({
   initialDate,
-  initialHistoricalData,
 }: DashboardProps) {
   const [currentDate, setCurrentDate] = useState(initialDate);
-  const [historicalData, setHistoricalData] = useState(initialHistoricalData);
   
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -64,20 +60,6 @@ export function Dashboard({
         setCurrentDate(date);
     });
   };
-
-  useEffect(() => {
-    if (user && firestore) {
-      startTransition(async () => {
-        try {
-          const newHistoricalData = await getHistoricalDataClient(firestore, user.uid, currentDate);
-          setHistoricalData(newHistoricalData);
-        } catch (error: any) {
-          toast({ variant: "destructive", title: "Error fetching history", description: error.message || "An unknown error occurred." });
-        }
-      });
-    }
-  }, [currentDate, user, firestore]);
-
 
   const handleCopyYesterday = () => {
     startTransition(async () => {
@@ -127,11 +109,9 @@ export function Dashboard({
           <DailyGoals goals={dayData.goals} onGoalsUpdate={(newGoals) => {
             // Optimistic update
           }}/>
-          <HistoricalChart data={historicalData} />
           <NutritionInsight 
             goals={dayData.goals} 
             dayData={dayData}
-            historicalData={historicalData}
           />
         </div>
       </main>

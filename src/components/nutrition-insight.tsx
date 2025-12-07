@@ -10,16 +10,15 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { getPersonalizedNutritionSuggestions } from '@/ai/flows/personalized-nutrition-suggestions';
 import type { PersonalizedNutritionSuggestionsOutput } from '@/ai/flows/personalized-nutrition-suggestions';
-import type { GoalSettings, DayData, HistoricalData } from '@/lib/types';
+import type { GoalSettings, DayData } from '@/lib/types';
 import { Skeleton } from './ui/skeleton';
 
 type NutritionInsightProps = {
   goals: GoalSettings;
   dayData: DayData;
-  historicalData: HistoricalData;
 };
 
-const NutritionInsight: React.FC<NutritionInsightProps> = ({ goals, dayData, historicalData }) => {
+const NutritionInsight: React.FC<NutritionInsightProps> = ({ goals, dayData }) => {
   const [isPending, startTransition] = useTransition();
   const [suggestions, setSuggestions] = useState<PersonalizedNutritionSuggestionsOutput | null>(null);
   const [dietaryPreferences, setDietaryPreferences] = useState('No special preferences');
@@ -40,7 +39,7 @@ const NutritionInsight: React.FC<NutritionInsightProps> = ({ goals, dayData, his
         const result = await getPersonalizedNutritionSuggestions({
           dietaryPreferences,
           fitnessGoals,
-          historicalData: JSON.stringify(historicalData, null, 2),
+          historicalData: 'N/A',
           currentMacros: JSON.stringify({ current: currentMacros, goal: { protein: goals.protein, carbs: goals.carbs, fat: goals.fat } }, null, 2),
         });
         setSuggestions(result);

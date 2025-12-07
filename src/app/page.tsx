@@ -3,10 +3,8 @@
 import { Dashboard } from '@/components/dashboard';
 import { useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { HistoricalData } from '@/lib/types';
 import { FirebaseClientProvider, useFirebase, useUser } from '@/firebase';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
-import { subDays, startOfDay, format } from 'date-fns';
 
 function DashboardLoading() {
   return (
@@ -45,13 +43,8 @@ function DashboardLoading() {
 }
 
 function App() {
-  const { auth, firestore } = useFirebase();
+  const { auth } = useFirebase();
   const { user, isUserLoading } = useUser();
-  const [initialProps, setInitialProps] = useState<{
-    initialDate: Date;
-    initialHistoricalData: HistoricalData;
-  } | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -59,31 +52,14 @@ function App() {
     }
   }, [isUserLoading, user, auth]);
 
-  useEffect(() => {
-    if (user && firestore) {
-      setIsLoading(true);
-      const today = new Date();
-      
-      // Since we now fetch historical data inside Dashboard, we can provide an empty array initially.
-      setInitialProps({
-        initialDate: today,
-        initialHistoricalData: Array(7).fill(0).map((_, i) => {
-            const date = subDays(startOfDay(today), 6-i);
-            return { date: format(date, 'yyyy-MM-dd'), calories: 0, protein: 0, carbs: 0, fat: 0 };
-        })
-      });
-      setIsLoading(false);
-    }
-  }, [user, firestore]);
 
-  if (isUserLoading || isLoading || !initialProps) {
+  if (isUserLoading) {
     return <DashboardLoading />;
   }
 
   return (
     <Dashboard
-      initialDate={initialProps.initialDate}
-      initialHistoricalData={initialProps.initialHistoricalData}
+      initialDate={new Date()}
     />
   );
 }
