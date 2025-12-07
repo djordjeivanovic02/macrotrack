@@ -37,13 +37,13 @@ export function Dashboard({
   const { toast } = useToast();
 
   const handleDateChange = (date: Date) => {
-    setCurrentDate(date);
     startTransition(async () => {
       try {
         const newDayData = await getDayData(format(date, 'yyyy-MM-dd'));
         setDayData(newDayData);
         const newHistoricalData = await getHistoricalData(date);
         setHistoricalData(newHistoricalData);
+        setCurrentDate(date);
       } catch (error) {
         toast({ variant: "destructive", title: "Error", description: "Failed to fetch data for the selected date." });
       }
@@ -88,7 +88,7 @@ export function Dashboard({
         onCopyYesterday={handleCopyYesterday}
         isPending={isPending}
       />
-      <main className="p-4 sm:p-6 md:p-8 grid gap-6 grid-cols-1 lg:grid-cols-3">
+      <main className="p-2 sm:p-4 md:p-6 grid gap-6 grid-cols-1 lg:grid-cols-3">
         <div className="lg:col-span-2 flex flex-col gap-6">
           <MacroSummary goals={goals} totals={totals} />
           <MealLogger 

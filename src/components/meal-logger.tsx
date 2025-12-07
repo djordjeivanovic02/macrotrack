@@ -79,10 +79,10 @@ const MealList: React.FC<{
   return (
     <div className="space-y-4">
       {meals.map((meal) => (
-        <Card key={meal.id} className="flex justify-between items-center p-4">
+        <Card key={meal.id} className="flex justify-between items-center p-2 sm:p-4">
           <div>
-            <p className="font-semibold">{meal.name}</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="font-semibold text-sm sm:text-base">{meal.name}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">
               {meal.calories}kcal &bull; P:{meal.protein}g C:{meal.carbs}g F:{meal.fat}g
             </p>
           </div>
@@ -142,7 +142,7 @@ const AddMealDialog: React.FC<{
           <Plus className="mr-2 h-4 w-4" /> Add Meal
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Add {mealType.charAt(0).toUpperCase() + mealType.slice(1)}</DialogTitle>
         </DialogHeader>
@@ -192,7 +192,7 @@ const MealLogger: React.FC<MealLoggerProps> = ({ meals, date, favoriteMeals, onM
   return (
     <Card className="overflow-hidden">
       <Tabs defaultValue="breakfast" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 rounded-none h-auto">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 rounded-none h-auto">
           {mealTypes.map(({ name, icon: Icon }) => (
             <TabsTrigger key={name} value={name} className="flex-col gap-1.5 h-16 rounded-none data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary">
               <Icon className="h-5 w-5" />

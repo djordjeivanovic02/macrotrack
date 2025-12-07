@@ -60,7 +60,7 @@ const DailyGoals: React.FC<DailyGoalsProps> = ({ goals, onGoalsUpdate }) => {
               <Pencil className="h-4 w-4" />
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
               <DialogTitle>Edit Daily Goals</DialogTitle>
             </DialogHeader>
