@@ -71,8 +71,8 @@ export function Dashboard({
         try {
           const newHistoricalData = await getHistoricalDataClient(firestore, user.uid, currentDate);
           setHistoricalData(newHistoricalData);
-        } catch (error) {
-          toast({ variant: "destructive", title: "Error", description: "Failed to fetch historical data." });
+        } catch (error: any) {
+          toast({ variant: "destructive", title: "Error fetching history", description: error.message || "An unknown error occurred." });
         }
       });
     }
