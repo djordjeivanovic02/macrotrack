@@ -1,0 +1,257 @@
+{
+  "entities": {
+    "DailyGoal": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DailyGoal",
+      "type": "object",
+      "description": "Represents the user's daily goals for calories and macronutrients.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the daily goal."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N DailyGoal)"
+        },
+        "date": {
+          "type": "string",
+          "description": "The date for which these goals are set, in ISO 8601 format (YYYY-MM-DD).",
+          "format": "date"
+        },
+        "calorieGoal": {
+          "type": "number",
+          "description": "The user's daily calorie goal."
+        },
+        "proteinGoal": {
+          "type": "number",
+          "description": "The user's daily protein goal (in grams)."
+        },
+        "carbGoal": {
+          "type": "number",
+          "description": "The user's daily carbohydrate goal (in grams)."
+        },
+        "fatGoal": {
+          "type": "number",
+          "description": "The user's daily fat goal (in grams)."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "date",
+        "calorieGoal",
+        "proteinGoal",
+        "carbGoal",
+        "fatGoal"
+      ]
+    },
+    "Meal": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Meal",
+      "type": "object",
+      "description": "Represents a meal logged by the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the meal."
+        },
+        "dailyGoalId": {
+          "type": "string",
+          "description": "Reference to DailyGoal. (Relationship: DailyGoal 1:N Meal)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the meal (e.g., Breakfast, Lunch, Dinner, Snack)."
+        },
+        "calories": {
+          "type": "number",
+          "description": "The calorie count of the meal."
+        },
+        "protein": {
+          "type": "number",
+          "description": "The protein content of the meal (in grams)."
+        },
+        "carbs": {
+          "type": "number",
+          "description": "The carbohydrate content of the meal (in grams)."
+        },
+        "fat": {
+          "type": "number",
+          "description": "The fat content of the meal (in grams)."
+        }
+      },
+      "required": [
+        "id",
+        "dailyGoalId",
+        "name",
+        "calories",
+        "protein",
+        "carbs",
+        "fat"
+      ]
+    },
+    "FavoriteMeal": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FavoriteMeal",
+      "type": "object",
+      "description": "Represents a frequently used meal saved by the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the favorite meal."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N FavoriteMeal)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the favorite meal."
+        },
+        "calories": {
+          "type": "number",
+          "description": "The calorie count of the favorite meal."
+        },
+        "protein": {
+          "type": "number",
+          "description": "The protein content of the favorite meal (in grams)."
+        },
+        "carbs": {
+          "type": "number",
+          "description": "The carbohydrate content of the favorite meal (in grams)."
+        },
+        "fat": {
+          "type": "number",
+          "description": "The fat content of the favorite meal (in grams)."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "calories",
+        "protein",
+        "carbs",
+        "fat"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the user."
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "name"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Each document contains basic user information like email and name.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/dailyGoals/{dailyGoalId}",
+        "definition": {
+          "entityName": "DailyGoal",
+          "schema": {
+            "$ref": "#/backend/entities/DailyGoal"
+          },
+          "description": "Stores daily goals set by the user. Storing `DailyGoal` documents as a subcollection of `/users/{userId}` enforces clear ownership. Each document includes fields for calorie, protein, carb, and fat goals, along with the date.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "dailyGoalId",
+              "description": "The unique identifier of the daily goal."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/dailyGoals/{dailyGoalId}/meals/{mealId}",
+        "definition": {
+          "entityName": "Meal",
+          "schema": {
+            "$ref": "#/backend/entities/Meal"
+          },
+          "description": "Stores individual meals logged by the user for a specific day. Nesting `Meal` documents under `DailyGoal` simplifies data retrieval for a given day and meal.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "dailyGoalId",
+              "description": "The unique identifier of the daily goal."
+            },
+            {
+              "name": "mealId",
+              "description": "The unique identifier of the meal."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/favoriteMeals/{favoriteMealId}",
+        "definition": {
+          "entityName": "FavoriteMeal",
+          "schema": {
+            "$ref": "#/backend/entities/FavoriteMeal"
+          },
+          "description": "Stores frequently used meals saved by the user. Storing favorite meals as a subcollection of `/users/{userId}` ensures that only the user can access their saved meals.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "favoriteMealId",
+              "description": "The unique identifier of the favorite meal."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to efficiently manage user data for the MacroTrack application, focusing on daily goals, meals, and favorite meals. It leverages path-based ownership for user-specific data to ensure security and simplifies data retrieval. The structure incorporates denormalization to avoid complex queries and maintain data consistency, particularly for authorization.\n\n*   `/users/{userId}`: This collection stores user profiles. Each document contains basic user information like email and name.\n*   `/users/{userId}/dailyGoals/{dailyGoalId}`: This subcollection stores daily goals set by the user. Storing `DailyGoal` documents as a subcollection of `/users/{userId}` enforces clear ownership. Each document includes fields for calorie, protein, carb, and fat goals, along with the date.\n*   `/users/{userId}/dailyGoals/{dailyGoalId}/meals/{mealId}`:  This subcollection stores individual meals logged by the user for a specific day. Nesting `Meal` documents under `DailyGoal` simplifies data retrieval for a given day and meal.\n*   `/users/{userId}/favoriteMeals/{favoriteMealId}`:  This subcollection stores frequently used meals saved by the user. Storing favorite meals as a subcollection of `/users/{userId}` ensures that only the user can access their saved meals.\n\n**Authorization Independence:**\n*   The structure achieves authorization independence by using path-based ownership. Each `dailyGoal`, `meal`, and `favoriteMeal` document is stored under a specific user's document (`/users/{userId}`). This eliminates the need for complex `get()` calls in security rules to verify ownership, as the path itself confirms that the user owns the data.\n\n**QAPs (Rules are not Filters):**\n*   The structure supports secure `list` operations (QAPs) by segregating data based on user ownership. Security rules can easily allow a user to list only the `dailyGoals`, `meals`, or `favoriteMeals` that belong to them, without the risk of exposing data from other users. For example, a rule can allow listing documents in `/users/{userId}/dailyGoals` only if `request.auth.uid == userId`."
+  }
+}

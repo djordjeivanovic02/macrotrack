@@ -1,0 +1,175 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model. All user-generated
+ * content (daily goals, meals, favorite meals) is stored in subcollections under that
+ * user's specific document. This ensures that users can only ever access their own data.
+ *
+ * Data Structure: The data is organized hierarchically, starting with a root `/users` collection.
+ * Each user document, identified by their UID (`/users/{userId}`), serves as the root for all
+ * of their personal data, including:
+ *   - `/users/{userId}/dailyGoals/{dailyGoalId}`
+ *   - `/users/{userId}/dailyGoals/{dailyGoalId}/meals/{mealId}`
+ *   - `/users/{userId}/favoriteMeals/{favoriteMealId}`
+ *
+ * Key Security Decisions:
+ * - Strict Ownership: All access is gated by checking if the authenticated user's UID matches
+ *   the `{userId}` in the document path. There is no public or shared data.
+ * - No User Enumeration: Listing documents in the root `/users` collection is explicitly
+ *   disallowed to prevent malicious actors from discovering the entire user base.
+ * - User Self-Creation: A newly authenticated user is permitted to create their own profile
+ *   document in the `/users` collection, but no one else's.
+ * - Path-Based Security: Authorization relies on the document path, which is a highly
+ *   performant and secure method that avoids costly `get` or `exists` calls to other documents.
+ * - Relational Integrity: On document creation, rules ensure that internal ID fields (like `userId`)
+ *   match the corresponding IDs in the path. On update, these fields are enforced as immutable
+ *   to prevent re-associating data with a different owner.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for auth and data validation
+    
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId.
+     * This is the primary function for enforcing data ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Verifies ownership for an existing document. Used for update and delete
+     * operations to prevent acting on non-existent data.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+    
+    /**
+     * Validates required fields for User creation, ensuring the document's `id`
+     * matches the user's auth UID.
+     */
+    function hasValidUserCreateData(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Ensures the core `id` field of a User document is immutable.
+     */
+    function isUserImmutable() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates required fields for DailyGoal creation, ensuring the document's `userId`
+     * matches the owner's UID from the path.
+     */
+    function hasValidDailyGoalCreateData(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Ensures the core `userId` field of a DailyGoal document is immutable.
+     */
+    function isDailyGoalImmutable() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * Validates required fields for Meal creation, ensuring the document's `dailyGoalId`
+     * matches the parent document's ID from the path.
+     */
+    function hasValidMealCreateData(dailyGoalId) {
+      return request.resource.data.dailyGoalId == dailyGoalId;
+    }
+
+    /**
+     * Ensures the core `dailyGoalId` field of a Meal document is immutable.
+     */
+    function isMealImmutable() {
+      return request.resource.data.dailyGoalId == resource.data.dailyGoalId;
+    }
+
+    /**
+     * Validates required fields for FavoriteMeal creation, ensuring the document's `userId`
+     * matches the owner's UID from the path.
+     */
+    function hasValidFavoriteMealCreateData(userId) {
+      return request.resource.data.userId == userId;
+    }
+    
+    /**
+     * Ensures the core `userId` field of a FavoriteMeal document is immutable.
+     */
+    function isFavoriteMealImmutable() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user creating their own profile document.
+     * @deny  (list) Any user attempting to list all documents in the `/users` collection.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && hasValidUserCreateData(userId);
+      allow update: if isExistingOwner(userId) && isUserImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+    
+    /**
+     * @description Controls access to a user's daily nutritional goals.
+     * @path /users/{userId}/dailyGoals/{dailyGoalId}
+     * @allow (create, read, update, delete) A user managing their own daily goal entries.
+     * @deny  (read) User 'A' trying to access a daily goal belonging to user 'B'.
+     * @principle Enforces strict document ownership within a user's private data subcollection.
+     */
+    match /users/{userId}/dailyGoals/{dailyGoalId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && hasValidDailyGoalCreateData(userId);
+      allow update: if isExistingOwner(userId) && isDailyGoalImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to individual meals logged for a specific daily goal.
+     * @path /users/{userId}/dailyGoals/{dailyGoalId}/meals/{mealId}
+     * @allow (create, read, update, delete) A user managing the meals for one of their daily goals.
+     * @deny  (create) User 'A' trying to log a meal under a daily goal belonging to user 'B'.
+     * @principle Inherits ownership from the parent path, ensuring only the data owner can modify nested content.
+     */
+    match /users/{userId}/dailyGoals/{dailyGoalId}/meals/{mealId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && hasValidMealCreateData(dailyGoalId);
+      allow update: if isExistingOwner(userId) && isMealImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to a user's saved favorite meals.
+     * @path /users/{userId}/favoriteMeals/{favoriteMealId}
+     * @allow (create, read, update, delete) A user managing their own list of favorite meals.
+     * @deny  (list) User 'A' trying to list the favorite meals of user 'B'.
+     * @principle Enforces strict document ownership within a user's private data subcollection.
+     */
+    match /users/{userId}/favoriteMeals/{favoriteMealId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && hasValidFavoriteMealCreateData(userId);
+      allow update: if isExistingOwner(userId) && isFavoriteMealImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
