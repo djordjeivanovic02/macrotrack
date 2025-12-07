@@ -190,20 +190,26 @@ export async function getHistoricalDataClient(
     const date = subDays(startOfDay(endDate), i);
     const dateStr = format(date, 'yyyy-MM-dd');
     const dailyGoalId = getDailyGoalId(dateStr);
-    const mealsColRef = collection(db, 'users', userId, 'dailyGoals', dailyGoalId, 'meals');
-
-    const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
     
-    // We removed the try/catch here. The one in `dashboard.tsx` will handle it.
-    const mealsSnapshot = await getDocs(mealsColRef);
-    if (!mealsSnapshot.empty) {
-      mealsSnapshot.forEach(mealDoc => {
-        const meal = mealDoc.data() as Meal;
-        totals.calories += meal.calories;
-        totals.protein += meal.protein;
-        totals.carbs += meal.carbs;
-        totals.fat += meal.fat;
-      });
+    const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+
+    // Check if the daily goal document exists before trying to access subcollections
+    const dailyGoalDocRef = doc(db, 'users', userId, 'dailyGoals', dailyGoalId);
+    const dailyGoalDoc = await getDoc(dailyGoalDocRef);
+    
+    if (dailyGoalDoc.exists()) {
+      const mealsColRef = collection(dailyGoalDocRef, 'meals');
+      const mealsSnapshot = await getDocs(mealsColRef);
+
+      if (!mealsSnapshot.empty) {
+        mealsSnapshot.forEach(mealDoc => {
+          const meal = mealDoc.data() as Meal;
+          totals.calories += meal.calories;
+          totals.protein += meal.protein;
+          totals.carbs += meal.carbs;
+          totals.fat += meal.fat;
+        });
+      }
     }
     
     data.push({ date: dateStr, ...totals });
