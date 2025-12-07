@@ -35,3 +35,9 @@ export type HistoricalDataPoint = {
 }
 
 export type HistoricalData = HistoricalDataPoint[];
+
+export interface UserProfile {
+    id: string;
+    email?: string;
+    name?: string;
+}

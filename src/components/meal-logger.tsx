@@ -63,7 +63,8 @@ const MealList: React.FC<{
   const handleAddFavorite = (meal: Meal) => {
     startTransition(async () => {
       try {
-        await addFavoriteMeal(meal);
+        const { id, ...mealData } = meal;
+        await addFavoriteMeal(mealData);
         onMealUpdate(); // To potentially refresh favorite meals list
         toast({ title: 'Added to favorites' });
       } catch (error) {
@@ -189,9 +190,11 @@ const AddMealDialog: React.FC<{
 
 
 const MealLogger: React.FC<MealLoggerProps> = ({ meals, date, favoriteMeals, onMealUpdate }) => {
+  const [activeTab, setActiveTab] = useState<MealType>('breakfast');
+
   return (
     <Card className="overflow-hidden">
-      <Tabs defaultValue="breakfast" className="w-full">
+      <Tabs defaultValue={activeTab} onValueChange={(value) => setActiveTab(value as MealType)} className="w-full">
         <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 rounded-none h-auto">
           {mealTypes.map(({ name, icon: Icon }) => (
             <TabsTrigger key={name} value={name} className="flex-col gap-1.5 h-16 rounded-none data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary">
@@ -208,7 +211,7 @@ const MealLogger: React.FC<MealLoggerProps> = ({ meals, date, favoriteMeals, onM
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[300px]">
-                <MealList meals={meals[name]} mealType={name} date={date} onMealUpdate={onMealUpdate} />
+                <MealList meals={meals[name] || []} mealType={name} date={date} onMealUpdate={onMealUpdate} />
               </ScrollArea>
             </CardContent>
           </TabsContent>

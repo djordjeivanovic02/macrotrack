@@ -6,6 +6,8 @@ import { format } from 'date-fns';
 import { useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { GoalSettings, DayData, FavoriteMeal, HistoricalData } from '@/lib/types';
+import { FirebaseClientProvider, useFirebase, useUser } from '@/firebase';
+import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 
 function DashboardLoading() {
   return (
@@ -43,9 +45,9 @@ function DashboardLoading() {
   )
 }
 
-
-export default function Home() {
-  const [isClient, setIsClient] = useState(false);
+function App() {
+  const { auth } = useFirebase();
+  const { user, isUserLoading } = useUser();
   const [initialProps, setInitialProps] = useState<{
     initialDate: Date;
     initialGoals: GoalSettings;
@@ -53,29 +55,39 @@ export default function Home() {
     initialFavoriteMeals: FavoriteMeal[];
     initialHistoricalData: HistoricalData;
   } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    setIsClient(true);
-    const today = new Date();
-    const todayStr = format(today, 'yyyy-MM-dd');
-    
-    Promise.all([
-      getGoals(),
-      getDayData(todayStr),
-      getFavoriteMeals(),
-      getHistoricalData(today)
-    ]).then(([goals, dayData, favoriteMeals, historicalData]) => {
-      setInitialProps({
-        initialDate: today,
-        initialGoals: goals,
-        initialDayData: dayData,
-        initialFavoriteMeals: favoriteMeals,
-        initialHistoricalData: historicalData,
-      });
-    });
-  }, []);
+    if (!isUserLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [isUserLoading, user, auth]);
 
-  if (!isClient || !initialProps) {
+  useEffect(() => {
+    if (user) {
+      setIsLoading(true);
+      const today = new Date();
+      const todayStr = format(today, 'yyyy-MM-dd');
+      
+      Promise.all([
+        getGoals(),
+        getDayData(todayStr),
+        getFavoriteMeals(),
+        getHistoricalData(today)
+      ]).then(([goals, dayData, favoriteMeals, historicalData]) => {
+        setInitialProps({
+          initialDate: today,
+          initialGoals: goals,
+          initialDayData: dayData,
+          initialFavoriteMeals: favoriteMeals,
+          initialHistoricalData: historicalData,
+        });
+        setIsLoading(false);
+      });
+    }
+  }, [user]);
+
+  if (isUserLoading || isLoading || !initialProps) {
     return <DashboardLoading />;
   }
 
@@ -88,4 +100,22 @@ export default function Home() {
       initialHistoricalData={initialProps.initialHistoricalData}
     />
   );
+}
+
+
+export default function Home() {
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    return <DashboardLoading />;
+  }
+  
+  return (
+    <FirebaseClientProvider>
+        <App />
+    </FirebaseClientProvider>
+  )
 }
