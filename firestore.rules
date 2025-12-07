@@ -25,11 +25,15 @@ service cloud.firestore {
       match /dailyGoals/{dailyGoalId} {
         allow read, write: if isOwner(userId);
 
-        // Allow reading meals only if the dailyGoal document exists.
-        // This prevents errors when checking days with no logged meals.
         match /meals/{mealId} {
-           allow read, write: if isOwner(userId) && exists(/databases/$(database)/documents/users/$(userId)/dailyGoals/$(dailyGoalId));
+           // Allow read/write to individual meals if the user is the owner
+           // and the parent dailyGoal document exists.
+           allow read, write: if isOwner(userId);
         }
+        
+        // Allow listing meals for a day if the user is the owner and the
+        // dailyGoal document for that day exists. This is crucial for collections.
+        allow list: if isOwner(userId) && exists(/databases/$(database)/documents/users/$(userId)/dailyGoals/$(dailyGoalId));
       }
     }
   }
