@@ -1,12 +1,12 @@
 'use client';
 
-import { getHistoricalData } from '@/lib/actions';
 import { Dashboard } from '@/components/dashboard';
 import { useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { HistoricalData } from '@/lib/types';
 import { FirebaseClientProvider, useFirebase, useUser } from '@/firebase';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
+import { subDays, startOfDay, format } from 'date-fns';
 
 function DashboardLoading() {
   return (
